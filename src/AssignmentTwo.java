@@ -138,13 +138,26 @@ public class AssignmentTwo {
         System.out.println("After removing the show operator:");
         System.out.println("  " + show);
 
-        System.out.println("Inspecting the ride:");
-        staff1.performInspection(ride, "PASS");
-        System.out.println("  Ride status: " + ride.getInspectionStatus());
+        System.out.println("Inspecting the ride (it is closed while the inspection runs):");
+        ride.beginInspection();
+        System.out.println("  Ride status during inspection: " + ride.getInspectionStatus());
+        System.out.println("  Attempting to run the ride while it is closed:");
+        ride.runCycle();
+        ride.recordInspectionResult("PASS");
+        ride.endInspection();
+        System.out.println("  Ride status after inspection: " + ride.getInspectionStatus());
 
-        System.out.println("Inspecting the toilet:");
+        System.out.println("Inspecting the toilet (it is closed while the inspection runs):");
+        toilet.beginInspection();
+        System.out.println("  Toilet status during inspection: " + toilet.getInspectionStatus());
+        toilet.recordInspectionResult("PASS");
+        toilet.endInspection();
+        System.out.println("  Toilet status after inspection: " + toilet.getInspectionStatus());
+
+        System.out.println("The same inspections through Staff.performInspection() "
+                + "(one shared contract for both types):");
+        staff1.performInspection(ride, "PASS");
         staff1.performInspection(toilet, "PASS");
-        System.out.println("  Toilet status: " + toilet.getInspectionStatus());
     }
 
     private static void demoPart3() {
@@ -302,27 +315,38 @@ public class AssignmentTwo {
 
         Ride ride = (Ride) park.findAttraction("3001");
         ride.recordInspectionResult("FAIL");
+        ride.addVisitor(park.findVisitor("2003"));
 
         String path = "park_data.txt";
         ParkFileManager manager = new ParkFileManager();
 
+        System.out.println("Park details before saving:");
+        List<String> before = describePark(park);
+        for (String line : before) {
+            System.out.println("  " + line);
+        }
+
         try {
             manager.save(park, path);
         } catch (IOException e) {
-            System.out.println("[ERROR] Could not save park data: "
-                    + e.getMessage());
+            System.out.println("[ERROR] Could not save park data: " + e.getMessage());
         }
 
         try {
             Park loadedPark = manager.load(path);
 
-            System.out.println("Loaded park summary:");
-            System.out.println("  Attractions: "
-                    + loadedPark.getAttractionCount());
-            System.out.println("  Registered visitors: "
-                    + loadedPark.getRegisteredVisitorCount());
-            System.out.println("  Total seats served: "
-                    + loadedPark.getTotalSeatsServed());
+            System.out.println("Park details after loading:");
+            List<String> after = describePark(loadedPark);
+            for (String line : after) {
+                System.out.println("  " + line);
+            }
+
+            System.out.println("[CHECK] Attraction count matches: "
+                    + (park.getAttractionCount() == loadedPark.getAttractionCount()));
+            System.out.println("[CHECK] Operators, waiting lines and histories match: "
+                    + before.equals(after));
+            System.out.println("[CHECK] Total seats served matches: "
+                    + (park.getTotalSeatsServed() == loadedPark.getTotalSeatsServed()));
 
             Ride loadedRide = (Ride) loadedPark.findAttraction("3001");
 
@@ -331,23 +355,20 @@ public class AssignmentTwo {
                         + loadedRide.getInspectionStatus());
             }
         } catch (IOException e) {
-            System.out.println("[ERROR] Could not load park data: "
-                    + e.getMessage());
+            System.out.println("[ERROR] Could not load park data: " + e.getMessage());
         }
 
         try {
             manager.load("missing-park-data.txt");
         } catch (IOException e) {
-            System.out.println("[TEST] Missing file handled: "
-                    + e.getMessage());
+            System.out.println("[TEST] Missing file handled: " + e.getMessage());
         }
 
         try (FileWriter writer = new FileWriter("corrupt-park-data.txt")) {
             writer.write("STAFF|bad-line\n");
             writer.write("WAITING|9999|8888\n");
         } catch (IOException e) {
-            System.out.println("[ERROR] Could not create corrupt file: "
-                    + e.getMessage());
+            System.out.println("[ERROR] Could not create corrupt file: " + e.getMessage());
         }
 
         try {
@@ -355,9 +376,48 @@ public class AssignmentTwo {
             System.out.println("[TEST] Corrupt file loaded safely. Attractions: "
                     + brokenPark.getAttractionCount());
         } catch (IOException e) {
-            System.out.println("[TEST] Corrupt file handled: "
-                    + e.getMessage());
+            System.out.println("[TEST] Corrupt file handled: " + e.getMessage());
         }
+    }
+
+    /**
+     * Builds one readable line per attraction showing its operator,
+     * waiting visitors and served visitors, so two parks can be compared.
+     */
+    private static List<String> describePark(Park park) {
+        List<String> details = new ArrayList<>();
+
+        for (Attraction attraction : park.getAllAttractions()) {
+            String operatorId = "none";
+
+            if (attraction.getOperator() != null) {
+                operatorId = attraction.getOperator().getId();
+            }
+
+            StringBuilder waiting = new StringBuilder();
+            for (Visitor visitor : attraction.getWaitingVisitors()) {
+                if (waiting.length() > 0) {
+                    waiting.append(",");
+                }
+                waiting.append(visitor.getId());
+            }
+
+            StringBuilder history = new StringBuilder();
+            for (Visitor visitor : attraction.getVisitHistory()) {
+                if (history.length() > 0) {
+                    history.append(",");
+                }
+                history.append(visitor.getId());
+            }
+
+            details.add(attraction.getId()
+                    + " (" + attraction.getType() + ")"
+                    + " operator=" + operatorId
+                    + " waiting=[" + waiting + "]"
+                    + " history=[" + history + "]");
+        }
+
+        return details;
     }
 
     private static void demoPart8() {
