@@ -1,0 +1,11 @@
+out/
+bin/
+*.class
+.idea/
+.vscode/
+*.iml
+park_data.txt
+corrupt-park-data.txt
+data/sample-park-data.txt
+.DS_Store
+Thumbs.db
